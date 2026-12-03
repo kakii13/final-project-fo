@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="SorSU logo">
+  <circle cx="60" cy="60" r="57" fill="#ffffff" stroke="#800000" stroke-width="6"/>
+  <circle cx="60" cy="60" r="48" fill="#800000"/>
+  <path d="M60 17l10 20 22-6-7 21 20 11-21 10 6 22-21-7-9 20-10-20-21 7 6-22-20-10 21-11-7-21 22 6z" fill="#ffffff" opacity=".96"/>
+  <circle cx="60" cy="60" r="30" fill="#800000" stroke="#ffffff" stroke-width="3"/>
+  <text x="60" y="69" text-anchor="middle" font-family="Georgia,serif" font-size="31" font-weight="700" fill="#ffffff">S</text>
+</svg>

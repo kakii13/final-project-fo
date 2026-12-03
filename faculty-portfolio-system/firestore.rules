@@ -1,0 +1,94 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return signedIn() && profile().role == 'admin';
+    }
+
+    function isFaculty() {
+      return signedIn()
+        && profile().role == 'faculty'
+        && profile().status == 'approved';
+    }
+
+    function validPortfolioReview() {
+      return request.resource.data.reviewStatus in ['pending', 'approved', 'revision_requested']
+        && request.resource.data.reviewNote is string
+        && request.resource.data.reviewNote.size() <= 1000
+        && request.resource.data.reviewedAt is string
+        && (request.resource.data.reviewStatus != 'revision_requested'
+          || request.resource.data.reviewNote.size() > 0);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.role == 'faculty'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.facultyId == uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /faculty/{facultyId} {
+      allow read: if isAdmin() || (isFaculty() && request.auth.uid == facultyId);
+      allow create: if signedIn() && request.auth.uid == facultyId;
+      allow update: if isAdmin()
+        || (isFaculty() && request.auth.uid == facultyId
+          && request.resource.data.id == facultyId);
+      allow delete: if isAdmin();
+    }
+
+    match /portfolioCategories/{categoryId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /portfolios/{portfolioId} {
+      allow read: if isAdmin()
+        || (isFaculty() && resource.data.facultyId == request.auth.uid);
+      allow create: if isFaculty()
+        && request.resource.data.facultyId == request.auth.uid
+        && request.resource.data.reviewStatus == 'pending'
+        && request.resource.data.reviewNote == ''
+        && request.resource.data.reviewedAt == '';
+      allow update: if (isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['reviewStatus', 'reviewNote', 'reviewedAt'])
+          && validPortfolioReview())
+        || (isFaculty()
+          && resource.data.facultyId == request.auth.uid
+          && request.resource.data.facultyId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['fileName', 'dataUrl', 'updatedAt', 'reviewStatus', 'reviewNote', 'reviewedAt'])
+          && request.resource.data.reviewStatus == 'pending'
+          && request.resource.data.reviewNote == ''
+          && request.resource.data.reviewedAt == '');
+      allow delete: if isAdmin()
+        || (isFaculty() && resource.data.facultyId == request.auth.uid);
+    }
+
+    match /documents/{documentId} {
+      allow read: if isAdmin()
+        || (isFaculty() && resource.data.facultyId == request.auth.uid);
+      allow create: if isFaculty() && request.resource.data.facultyId == request.auth.uid;
+      allow update: if isFaculty() && resource.data.facultyId == request.auth.uid;
+      allow delete: if isAdmin()
+        || (isFaculty() && resource.data.facultyId == request.auth.uid);
+    }
+
+    match /reports/{reportId} {
+      allow read: if isAdmin()
+        || (isFaculty() && resource.data.facultyId == request.auth.uid);
+      allow write: if isAdmin();
+    }
+  }
+}

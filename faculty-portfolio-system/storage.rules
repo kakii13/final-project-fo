@@ -1,0 +1,39 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isFacultyOwner(facultyId) {
+      return isSignedIn()
+        && exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'faculty'
+        && get(/databases/(default)/documents/users/$(request.auth.uid)).data.status == 'approved'
+        && request.auth.uid == facultyId;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/(default)/documents/users/$(request.auth.uid))
+        && get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    match /portfolios/{facultyId}/{fileName} {
+      allow read: if isAdmin() || isFacultyOwner(facultyId);
+      allow create, update: if isFacultyOwner(facultyId)
+        && request.resource.size <= 2 * 1024 * 1024 * 1024
+        && (
+          request.resource.contentType == 'application/pdf'
+          || request.resource.contentType == 'application/msword'
+          || request.resource.contentType == 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+          || request.resource.contentType == 'application/vnd.ms-excel'
+          || request.resource.contentType == 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          || request.resource.contentType == 'image/jpeg'
+          || request.resource.contentType == 'image/png'
+        );
+      allow delete: if isAdmin() || isFacultyOwner(facultyId);
+    }
+  }
+}
